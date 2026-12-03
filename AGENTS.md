@@ -85,4 +85,4 @@ swift test -Xswiftc -warnings-as-errors --filter PrompterTests/<testFunction>
   goes in the C target next to the existing restore logic and gets a case in `Scripts/test-pty.py`.
 - Keep the demo's prompt text and `result:` lines in sync with `Scripts/test-pty.py`.
 - Tests use Swift Testing (`@Test`, `#expect`).
-- Versioning: bare SemVer tags, no `v` prefix. Consumers pin `branch: "main"` until `0.1.0`.
+- Versioning: bare SemVer tags, no `v` prefix. Use a next-minor version requirement in consumer examples.
