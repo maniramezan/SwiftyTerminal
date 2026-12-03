@@ -7,7 +7,7 @@ live command output, tables and alert boxes, with plain-text fallbacks for CI an
 Shared by amoo and ShipIt.
 
 ```swift
-.package(url: "https://github.com/maniramezan/SwiftyTerminal.git", branch: "main")
+.package(url: "https://github.com/maniramezan/SwiftyTerminal.git", .upToNextMinor(from: "0.1.0"))
 ```
 
 | Product | Contents |
