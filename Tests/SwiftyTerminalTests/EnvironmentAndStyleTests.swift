@@ -83,6 +83,23 @@ struct TextMetricsTests {
         #expect(TextMetrics.displayWidth(text) == expected)
     }
 
+    @Test("Nonpositive widths leave padding unchanged and truncate to empty text")
+    func nonpositiveWidths() {
+        for width in [0, -1, Int.min] {
+            #expect(TextMetrics.padRight("abc", toWidth: width) == "abc")
+            #expect(TextMetrics.truncate("abc", toWidth: width) == "")
+        }
+    }
+
+    @Test("Keeps the longest fitting prefix when the truncation suffix is too wide")
+    func oversizedEllipsis() {
+        #expect(TextMetrics.truncate("abc", toWidth: 1, ellipsis: "...") == "a")
+        #expect(TextMetrics.truncate("日本語", toWidth: 2, ellipsis: "...") == "日")
+        #expect(TextMetrics.truncate("abc", toWidth: 1, ellipsis: "日") == "a")
+        #expect(TextMetrics.truncate("日本語", toWidth: 1, ellipsis: "...") == "")
+        #expect(TextMetrics.truncate("abcdef", toWidth: 3, ellipsis: "...") == "...")
+    }
+
     @Test("Truncates by columns and removes control characters")
     func truncate() {
         #expect(TextMetrics.truncate("abcdef", toWidth: 4) == "abc…")

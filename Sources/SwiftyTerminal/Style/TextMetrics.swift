@@ -81,7 +81,8 @@ public enum TextMetrics {
         strippingEscapes(text).reduce(0) { $0 + width(of: $1) }
     }
 
-    /// `text` cut to at most `width` columns, ending in `ellipsis` when anything was removed.
+    /// `text` cut to at most `width` columns, ending in `ellipsis` when truncated.
+    /// If the ellipsis is too wide, returns the longest prefix that fits without it.
     /// Escape sequences and control characters are removed first so the result cannot
     /// move the cursor or leave a style open.
     ///
@@ -90,12 +91,12 @@ public enum TextMetrics {
     ///   - width: The desired display width in terminal character cells.
     ///   - ellipsis: The suffix used when truncating; escape sequences and controls are removed.
     public static func truncate(_ text: String, toWidth width: Int, ellipsis: String = "…") -> String {
-        let clean = String(strippingEscapes(text).filter { !isControl($0) })
         guard width > 0 else { return "" }
+        let clean = String(strippingEscapes(text).filter { !isControl($0) })
         guard displayWidth(clean) > width else { return clean }
         let ellipsis = sanitized(ellipsis, preservingStyles: false)
         let ellipsisWidth = displayWidth(ellipsis)
-        let budget = max(0, width - ellipsisWidth)
+        let budget = ellipsisWidth <= width ? width - ellipsisWidth : width
         var result = ""
         var used = 0
         for character in clean {
@@ -113,6 +114,7 @@ public enum TextMetrics {
     ///   - text: The text whose terminal display width is measured or constrained.
     ///   - width: The desired display width in terminal character cells.
     public static func padRight(_ text: String, toWidth width: Int) -> String {
+        guard width > 0 else { return text }
         let missing = width - displayWidth(text)
         return missing > 0 ? text + String(repeating: " ", count: missing) : text
     }
