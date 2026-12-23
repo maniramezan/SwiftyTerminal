@@ -171,3 +171,14 @@ CI runs lint, unit tests with a 90% Swift line-coverage gate on macOS, unit and 
 Linux (Swift 6.2.4 and 6.4.1), and builds the DocC site, which is published to
 [GitHub Pages](https://maniramezan.github.io/SwiftyTerminal/) from `main`. Dependabot updates Swift
 packages and GitHub Actions weekly.
+
+### Performance checks
+
+Run `make benchmark > /tmp/terminal-baseline.json` to save a local baseline outside version control.
+Run `make benchmark BASELINE=/tmp/terminal-baseline.json` on the same machine after a change.
+Use a quiet machine and repeat unexpected results. Comparison fails if an output checksum changes
+or a median takes over 50% longer. Refresh the baseline after intentional output changes.
+
+Each release benchmark warms up once and reports the median of five samples in milliseconds.
+The workloads render a 10,000-row ASCII table, edit a filter over 10,000 options, and perform
+100 moves and redraws with and without a filter. Timings exclude terminal I/O.

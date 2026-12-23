@@ -33,6 +33,11 @@ let package = Package(
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
         .executableTarget(
+            name: "swifty-terminal-benchmark",
+            dependencies: ["SwiftyTerminal"],
+            swiftSettings: [.defaultIsolation(MainActor.self)]
+        ),
+        .executableTarget(
             name: "swifty-terminal-release-check",
             dependencies: ["SwiftyTerminal", "SwiftyTerminalTesting"],
             swiftSettings: [.defaultIsolation(MainActor.self)]

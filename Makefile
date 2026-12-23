@@ -1,10 +1,11 @@
-.PHONY: help build test test-pty release-check coverage docc test-tooling lint format demo check linux-shell linux-build linux-test linux-ci
+.PHONY: benchmark help build test test-pty release-check coverage docc test-tooling lint format demo check linux-shell linux-build linux-test linux-ci
 
 MINIMUM_LINE_COVERAGE ?= 90
 
 help:
 	@printf '%s\n' \
 	  'Available targets:' \
+	  '  make benchmark    Measure menu and table performance in release mode' \
 	  '  make build        Build with warnings as errors' \
 	  '  make test         Run the unit tests with warnings as errors' \
 	  '  make test-pty     Drive the demo through a real pseudo-terminal' \
@@ -19,6 +20,9 @@ help:
 	  '  make linux-build  Run the Linux Docker build with warnings as errors' \
 	  '  make linux-test   Run the Linux Docker tests with warnings as errors' \
 	  '  make linux-ci     Run the Linux Docker build + test flow'
+
+benchmark:
+	@swift run -c release -Xswiftc -warnings-as-errors swifty-terminal-benchmark $(if $(BASELINE),"$(BASELINE)")
 
 build:
 	swift build -Xswiftc -warnings-as-errors
