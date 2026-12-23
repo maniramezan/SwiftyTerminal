@@ -13,7 +13,7 @@ Shared by amoo and ShipIt.
 | Product | Contents |
 | --- | --- |
 | `SwiftyTerminal` | Everything below. No system-library dependencies. |
-| `SwiftyTerminalLineEditor` | libedit line editing with history and tab completion, for REPLs. |
+| `SwiftyTerminalLineEditor` | REPL input with libedit history and tab completion on macOS, plain line input on Linux. |
 | `SwiftyTerminalTesting` | `ScriptedTerminal`, a fake terminal for testing prompts and progress. |
 
 Requires Swift 6.2 and macOS 15 or Linux.
@@ -58,7 +58,9 @@ let devices = prompter.chooseMany("Devices", options: deviceNames, defaults: [0]
 
 On a terminal, `choose` and `chooseMany` are arrow-key menus (radio buttons and checkboxes) with
 Up/Down to move, Left/Right (or PageUp/PageDown) to jump a page, and `/` to filter long lists.
-They collapse to a one-line answer when done. When input is redirected
+In multi-select menus, Space toggles the focused option. Outside filter mode, `a` toggles all options.
+While filtering, letters extend the query and Esc clears it. Selections survive filter changes.
+Menus collapse to a one-line answer when done. When input is redirected
 or `TERM=dumb`, they fall back to numbered lists (`1,3`, `2-4`, `all`), so `printf '2\ny\n' | tool`
 works. Every question returns `nil` when the user cancels (Esc, Ctrl-C in a menu, Ctrl-D).
 
