@@ -12,6 +12,9 @@ let package = Package(
         .library(name: "SwiftyTerminalLineEditor", targets: ["SwiftyTerminalLineEditor"]),
         .library(name: "SwiftyTerminalTesting", targets: ["SwiftyTerminalTesting"]),
     ],
+    traits: [
+        .trait(name: "LinuxLibedit", description: "Enable libedit history and completion on Linux.")
+    ],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.5.0")
     ],
@@ -20,11 +23,15 @@ let package = Package(
         .target(name: "SwiftyTerminal", dependencies: ["CSwiftyTerminal"]),
         .target(
             name: "CSwiftyTerminalLineEditor",
-            linkerSettings: [.linkedLibrary("edit", .when(platforms: [.macOS]))]
+            cSettings: [.define("ST_LINUX_LIBEDIT", .when(platforms: [.linux], traits: ["LinuxLibedit"]))],
+            linkerSettings: [
+                .linkedLibrary("edit", .when(platforms: [.macOS])),
+                .linkedLibrary("edit", .when(platforms: [.linux], traits: ["LinuxLibedit"])),
+            ]
         ),
         .target(
             name: "SwiftyTerminalLineEditor",
-            dependencies: ["CSwiftyTerminalLineEditor"]
+            dependencies: ["CSwiftyTerminalLineEditor", "SwiftyTerminal"]
         ),
         .target(name: "SwiftyTerminalTesting", dependencies: ["SwiftyTerminal"]),
         .executableTarget(

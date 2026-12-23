@@ -6,7 +6,7 @@
 ///
 /// - Returns a heap-allocated C string the caller must free(), or NULL on EOF.
 /// - Non-empty lines are automatically added to the in-session history.
-char *st_le_readline(const char *prompt);
+char *st_le_readline(const char *prompt, int interactive);
 
 /// Persist the current history to `path` (creates/truncates the file).
 void st_le_save_history(const char *path);

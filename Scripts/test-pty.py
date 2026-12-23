@@ -312,8 +312,9 @@ class PTYPromptTests(unittest.TestCase):
 
     def test_line_editor_reading_completion_and_persistent_history(self):
         with tempfile.TemporaryDirectory() as directory:
+            has_libedit = sys.platform == "darwin" or os.environ.get("EXPECT_LIBEDIT") == "1"
             history = os.path.join(directory, "history")
-            if sys.platform == "darwin":
+            if has_libedit:
                 first = [(b"edit> ", b"tap_e\t\r"), (b"edited: tap_element", None),
                          (b"edit> ", b"\x1b[A\r"), (b"edited: tap_element", None)]
             else:
@@ -321,7 +322,7 @@ class PTYPromptTests(unittest.TestCase):
                          (b"edit> ", b"status\r"), (b"edited: status", None)]
             first.append((b"edit> ", b"\x04"))
             self.run_session(first, section="line-editor", arguments=(history,))
-            if sys.platform == "darwin":
+            if has_libedit:
                 self.assertTrue(os.path.isfile(history))
                 self.run_session([(b"edit> ", b"\x1b[A\r"), (b"edited: tap_element", None),
                                   (b"edit> ", b"\x04"), (b"edited: EOF", None)],

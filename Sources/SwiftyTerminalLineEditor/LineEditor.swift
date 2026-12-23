@@ -1,4 +1,5 @@
 import CSwiftyTerminalLineEditor
+import SwiftyTerminal
 import Synchronization
 
 #if canImport(Darwin)
@@ -12,8 +13,8 @@ import Musl
 /// Reads REPL input with line editing (arrows, Ctrl-A/E/K/U/W, Alt-Backspace), history and tab
 /// completion through libedit.
 ///
-/// On Linux it always falls back to plain line
-/// reading without history or completion. All editors share a process-wide lock: reading a
+/// Linux requires the LinuxLibedit trait for editing. Redirected input and dumb terminals
+/// use plain line reading. All editors share a process-wide lock: reading a
 /// line excludes history and completion changes until the read finishes.
 public struct LineEditor: Sendable {
     private static let access = Mutex(())
@@ -42,7 +43,8 @@ public struct LineEditor: Sendable {
     ///   - prompt: The question or input prefix displayed before reading an answer.
     public func readLine(prompt: String) -> String? {
         Self.access.withLock { _ in
-            guard let pointer = st_le_readline(prompt) else { return nil }
+            let interactive = TerminalEnvironment.current().supportsInteractiveSelection
+            guard let pointer = st_le_readline(prompt, interactive ? 1 : 0) else { return nil }
             defer { free(pointer) }
             return String(cString: pointer)
         }
