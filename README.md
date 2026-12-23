@@ -18,6 +18,11 @@ Shared by amoo and ShipIt.
 
 Requires Swift 6.2 and macOS 15 or Linux.
 
+On Linux, the line editor uses plain input by default. For interactive history and tab completion,
+install `libedit-dev` on Ubuntu and add `traits: ["LinuxLibedit"]` to the package dependency.
+To try it from a checkout, run `swift run --traits LinuxLibedit swifty-terminal-demo line-editor`.
+Redirected streams and `TERM=dumb` use plain input.
+
 ## Try the demo
 
 Run the demo from a checkout with Swift 6.2 or later:

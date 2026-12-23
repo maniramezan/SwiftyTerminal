@@ -3,33 +3,8 @@
 #include <stdio.h>
 #include <unistd.h>
 
-#if defined(__APPLE__) && __has_include(<editline/readline.h>) && __has_include(<histedit.h>)
-#include <editline/readline.h>
-#define ST_LE_HAS_LIBEDIT 1
-#else
-#define ST_LE_HAS_LIBEDIT 0
-#endif
-
 #include <stdbool.h>
 #include <string.h>
-
-#if ST_LE_HAS_LIBEDIT
-
-typedef struct {
-    char *command;
-    char **items;
-    size_t count;
-} STLECommandCompletion;
-
-static char **g_root_items = NULL;
-static size_t g_root_count = 0;
-static STLECommandCompletion *g_command_items = NULL;
-static size_t g_command_count = 0;
-static char **g_active_items = NULL;
-static size_t g_active_count = 0;
-static bool g_active_prefer_prefix = true;
-static char g_completion_append_character = '\0';
-static bool g_completion_configured = false;
 
 int st_le_completion_candidate_matches(const char *candidate, const char *text, int prefer_prefix) {
     if (!candidate || !text) {
@@ -51,6 +26,47 @@ int st_le_completion_candidate_matches(const char *candidate, const char *text, 
 
     return strstr(candidate, text) != NULL;
 }
+
+static char *st_le_plain_line(const char *prompt) {
+    if (prompt && *prompt) {
+        fputs(prompt, stdout);
+        fflush(stdout);
+    }
+
+    char *line = NULL;
+    size_t capacity = 0;
+    ssize_t length = getline(&line, &capacity, stdin);
+    if (length < 0) {
+        free(line);
+        return NULL;
+    }
+
+    while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r')) {
+        line[length - 1] = '\0';
+        length -= 1;
+    }
+
+    return line;
+}
+
+#if defined(__APPLE__) || defined(ST_LINUX_LIBEDIT)
+#include <editline/readline.h>
+
+typedef struct {
+    char *command;
+    char **items;
+    size_t count;
+} STLECommandCompletion;
+
+static char **g_root_items = NULL;
+static size_t g_root_count = 0;
+static STLECommandCompletion *g_command_items = NULL;
+static size_t g_command_count = 0;
+static char **g_active_items = NULL;
+static size_t g_active_count = 0;
+static bool g_active_prefer_prefix = true;
+static char g_completion_append_character = '\0';
+static bool g_completion_configured = false;
 
 static void st_le_free_items(char **items, size_t count) {
     if (!items) {
@@ -229,7 +245,10 @@ static void st_le_configure_completions_if_needed(void) {
     g_completion_configured = true;
 }
 
-char *st_le_readline(const char *prompt) {
+char *st_le_readline(const char *prompt, int interactive) {
+    if (!interactive) {
+        return st_le_plain_line(prompt);
+    }
     char *line = readline(prompt);
     if (line && *line) {
         add_history(line);
@@ -299,47 +318,9 @@ void st_le_set_command_completions(const char *command, const char *items) {
 
 #else
 
-int st_le_completion_candidate_matches(const char *candidate, const char *text, int prefer_prefix) {
-    if (!candidate || !text) {
-        return 0;
-    }
-
-    size_t text_length = strlen(text);
-    if (text_length == 0) {
-        return 1;
-    }
-
-    if (strncmp(candidate, text, text_length) == 0) {
-        return 1;
-    }
-
-    if (prefer_prefix) {
-        return 0;
-    }
-
-    return strstr(candidate, text) != NULL;
-}
-
-char *st_le_readline(const char *prompt) {
-    if (prompt && *prompt) {
-        fputs(prompt, stdout);
-        fflush(stdout);
-    }
-
-    char *line = NULL;
-    size_t capacity = 0;
-    ssize_t length = getline(&line, &capacity, stdin);
-    if (length < 0) {
-        free(line);
-        return NULL;
-    }
-
-    while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r')) {
-        line[length - 1] = '\0';
-        length -= 1;
-    }
-
-    return line;
+char *st_le_readline(const char *prompt, int interactive) {
+    (void) interactive;
+    return st_le_plain_line(prompt);
 }
 
 void st_le_save_history(const char *path) {
