@@ -107,13 +107,15 @@ public struct Console: Sendable {
         print("  \(symbol) \(passed ? styler.success(name) : styler.error(name))")
     }
 
-    /// A column-aligned table.
+    /// A table fitted to the output terminal, using natural widths when redirected.
     ///
     /// - Parameters:
     ///   - headers: Column titles; an empty array omits the header row.
     ///   - rows: Rows of cell text. Missing cells are treated as empty strings.
     public func table(headers: [String], rows: [[String]]) {
-        for line in Table(headers: headers, rows: rows).render(styler: styler, unicode: symbols == .unicode) {
+        let width = terminal.environment.isTerminal(stream) ? terminal.size(for: stream).columns : nil
+        let table = Table(headers: headers, rows: rows)
+        for line in table.render(styler: styler, unicode: symbols == .unicode, maximumWidth: width) {
             print(line)
         }
     }

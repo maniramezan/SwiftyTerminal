@@ -101,6 +101,11 @@ and live tails write plain lines that read well in CI logs.
 
 ## Output
 
+Console tables fit the selected terminal stream. Short columns keep their natural widths and
+long cells truncate to share the remaining space. Very narrow terminals stack each row vertically
+with blank lines between rows. Redirected output preserves full values. For explicit sizing, use
+`Table.render(styler:unicode:maximumWidth:)` and pass a column count or `nil` for natural widths.
+
 ```swift
 let console = Console(colorMode: options.color)
 console.header("Doctor")
