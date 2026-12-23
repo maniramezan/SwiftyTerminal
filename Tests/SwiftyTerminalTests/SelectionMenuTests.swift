@@ -108,6 +108,34 @@ struct SelectionMenuTests {
         #expect(menu.focused == 3)
     }
 
+    @Test("Bulk changes affect every match across pages and preserve hidden selections")
+    func bulkSelection() {
+        var menu = SelectionMenu(
+            title: "Devices",
+            options: devices,
+            allowsMultiple: true,
+            defaults: [0, 3],
+            viewportHeight: 1
+        )
+        for character in "/pix" {
+            _ = menu.handle(.character(character))
+        }
+        _ = menu.handle(.tab)
+        #expect(menu.selected == [0, 3, 4])
+        _ = menu.handle(.tab)
+        #expect(menu.selected == [0])
+        _ = menu.handle(.character(" "))
+        _ = menu.handle(.delete)
+        #expect(menu.selected == [0])
+        _ = menu.handle(.character("z"))
+        _ = menu.handle(.tab)
+        _ = menu.handle(.delete)
+        #expect(menu.selected == [0])
+        _ = menu.handle(.escape)
+        _ = menu.handle(.delete)
+        #expect(menu.selected.isEmpty)
+    }
+
     @Test("Ctrl-C and Ctrl-D cancel")
     func interrupt() {
         var menu = SelectionMenu(title: "Device", options: devices, allowsMultiple: true)
