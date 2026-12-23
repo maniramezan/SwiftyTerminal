@@ -81,7 +81,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Build documentation
         run: |
-          apt-get update -qq && apt-get install -y -qq python3 make
+          apt-get update -qq && apt-get install -y -qq python3 make libedit-dev
           make docc
       - name: Upload Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
