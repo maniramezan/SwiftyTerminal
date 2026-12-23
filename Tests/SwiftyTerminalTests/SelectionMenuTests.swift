@@ -76,6 +76,38 @@ struct SelectionMenuTests {
         #expect(menu.selected.isEmpty)
     }
 
+    @Test("Filter edits update the displayed position and available shortcuts")
+    func filterChanges() {
+        var menu = SelectionMenu(title: "Devices", options: devices, allowsMultiple: true, viewportHeight: 1)
+        _ = menu.handle(.character("/"))
+        for letter in "pix" {
+            _ = menu.handle(.character(letter))
+        }
+        _ = menu.handle(.up)
+        #expect(menu.focused == 4)
+        #expect(menu.render(styler: .plain).last?.hasSuffix("(2/2)") == true)
+        #expect(menu.render(styler: .plain).last?.contains("a all") == false)
+        _ = menu.handle(.character("z"))
+        #expect(menu.render(styler: .plain).contains("  No matches"))
+        _ = menu.handle(.backspace)
+        #expect(menu.visibleIndexes == [3, 4])
+        _ = menu.handle(.escape)
+        #expect(menu.visibleIndexes == Array(devices.indices))
+        #expect(menu.render(styler: .plain).last?.contains("a all") == true)
+        #expect(menu.render(styler: .plain).last?.hasSuffix("(5/5)") == true)
+    }
+
+    @Test("Page jumps clamp extreme viewport heights")
+    func extremePageSize() {
+        var menu = SelectionMenu(title: "Device", options: devices, allowsMultiple: false, defaults: [1])
+        menu.viewportHeight = .max
+        _ = menu.handle(.pageDown)
+        #expect(menu.focused == 4)
+        menu.viewportHeight = .min
+        _ = menu.handle(.pageUp)
+        #expect(menu.focused == 3)
+    }
+
     @Test("Ctrl-C and Ctrl-D cancel")
     func interrupt() {
         var menu = SelectionMenu(title: "Device", options: devices, allowsMultiple: true)

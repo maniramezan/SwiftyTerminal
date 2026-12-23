@@ -78,7 +78,8 @@ public enum TextMetrics {
     /// - Parameters:
     ///   - text: The text whose terminal display width is measured or constrained.
     public static func displayWidth(_ text: String) -> Int {
-        strippingEscapes(text).reduce(0) { $0 + width(of: $1) }
+        if text.utf8.allSatisfy({ (0x20...0x7E).contains($0) }) { return text.utf8.count }
+        return strippingEscapes(text).reduce(0) { $0 + width(of: $1) }
     }
 
     /// `text` cut to at most `width` columns, ending in `ellipsis` when truncated.

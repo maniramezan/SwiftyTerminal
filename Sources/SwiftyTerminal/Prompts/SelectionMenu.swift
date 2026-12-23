@@ -31,7 +31,7 @@ public struct SelectionMenu: Sendable, Equatable {
     /// The filter text, or nil when not filtering.
     public private(set) var filter: String?
 
-    /// Creates a menu. `defaults` preselects options and the first of them gets focus.
+    /// Creates a menu. `defaults` preselects options and the lowest valid index gets focus.
     ///
     /// - Parameters:
     ///   - title: The title or step name displayed to the user.
@@ -51,8 +51,25 @@ public struct SelectionMenu: Sendable, Equatable {
 
     /// Option indexes that match the filter, in order.
     public var visibleIndexes: [Int] {
-        guard let filter, !filter.isEmpty else { return Array(options.indices) }
-        return options.indices.filter { options[$0].localizedCaseInsensitiveContains(filter) }
+        matches ?? Array(options.indices)
+    }
+
+    private var matches: [Int]?
+
+    private var visibleCount: Int {
+        matches?.count ?? options.count
+    }
+
+    private var focusedPosition: Int {
+        matches?.firstIndex(of: focused) ?? focused
+    }
+
+    private func optionIndex(at position: Int) -> Int {
+        matches?[position] ?? position
+    }
+
+    private var pageSize: Int {
+        min(max(1, viewportHeight), visibleCount)
     }
 
     /// Applies one key press; returns an outcome when the menu is finished.
@@ -69,13 +86,13 @@ public struct SelectionMenu: Sendable, Equatable {
         case .down, .character("j"):
             moveFocus(by: 1, wrapping: true)
         case .left, .pageUp:
-            moveFocus(by: -viewportHeight, wrapping: false)
+            moveFocus(by: -pageSize, wrapping: false)
         case .right, .pageDown:
-            moveFocus(by: viewportHeight, wrapping: false)
+            moveFocus(by: pageSize, wrapping: false)
         case .home:
-            focused = visibleIndexes.first ?? focused
+            if visibleCount > 0 { focused = optionIndex(at: 0) }
         case .end:
-            focused = visibleIndexes.last ?? focused
+            if visibleCount > 0 { focused = optionIndex(at: visibleCount - 1) }
         case .character(" ") where allowsMultiple:
             toggle(focused)
         case .character("a") where allowsMultiple:
@@ -88,7 +105,7 @@ public struct SelectionMenu: Sendable, Equatable {
                 focused = value - 1
             }
         case .enter:
-            guard visibleIndexes.contains(focused) else { return nil }
+            guard visibleCount > 0 else { return nil }
             if !allowsMultiple { return .submitted([focused]) }
             return selected.isEmpty ? nil : .submitted(selected.sorted())
         case .escape, .interrupt, .endOfInput:
@@ -116,24 +133,28 @@ public struct SelectionMenu: Sendable, Equatable {
     }
 
     private mutating func toggle(_ index: Int) {
-        guard visibleIndexes.contains(index) else { return }
+        guard visibleCount > 0 else { return }
         if selected.remove(index) == nil {
             selected.insert(index)
         }
     }
 
     private mutating func moveFocus(by offset: Int, wrapping: Bool) {
-        let visible = visibleIndexes
-        guard !visible.isEmpty else { return }
-        let position = visible.firstIndex(of: focused) ?? 0
-        let target = position + offset
-        let count = visible.count
-        focused = visible[wrapping ? ((target % count) + count) % count : min(max(target, 0), count - 1)]
+        let count = visibleCount
+        guard count > 0 else { return }
+        let target = focusedPosition + offset
+        let position = wrapping ? ((target % count) + count) % count : min(max(target, 0), count - 1)
+        focused = optionIndex(at: position)
     }
 
     private mutating func refocus() {
-        let visible = visibleIndexes
-        if !visible.contains(focused), let first = visible.first {
+        guard let filter, !filter.isEmpty else {
+            matches = nil
+            return
+        }
+        let indexes = options.indices.filter { options[$0].localizedCaseInsensitiveContains(filter) }
+        matches = indexes
+        if !indexes.contains(focused), let first = indexes.first {
             focused = first
         }
     }
@@ -145,49 +166,51 @@ public struct SelectionMenu: Sendable, Equatable {
     ///   - maximumRows: The maximum number of rendered rows, including title and hints. Zero hides the menu.
     public func render(styler: Styler, maximumRows: Int = .max) -> [String] {
         guard maximumRows > 0 else { return [] }
-        let visible = visibleIndexes
+        let count = visibleCount
         let chromeRows = 2 + (filter == nil ? 0 : 1)
         if maximumRows <= chromeRows {
-            let option = visible.contains(focused) ? ["> " + options[focused]] : ["No matches"]
+            let option = count > 0 ? ["> " + options[focused]] : ["No matches"]
             return Array((option + [title]).prefix(maximumRows))
         }
-        let rows = max(1, min(max(1, viewportHeight), visible.count, maximumRows - chromeRows))
-        let position = visible.firstIndex(of: focused) ?? 0
-        let start = max(0, min(position - rows / 2, visible.count - rows))
+        let rows = max(1, min(pageSize, maximumRows - chromeRows))
+        let position = focusedPosition
+        let start = max(0, min(position - rows / 2, count - rows))
 
         var lines = [styler.bold(title)]
         if let filter {
             lines.append(styler.dim("Filter: ") + filter + styler.dim("_"))
         }
-        if visible.isEmpty {
+        if count == 0 {
             lines.append(styler.dim("  No matches"))
         }
-        for index in visible.dropFirst(start).prefix(rows) {
+        for row in start..<min(start + rows, count) {
+            let index = optionIndex(at: row)
             let isFocused = index == focused
             let marker =
                 allowsMultiple ? (selected.contains(index) ? "[x]" : "[ ]") : (isFocused ? "(*)" : "( )")
             let line = "\(isFocused ? ">" : " ") \(marker) \(options[index])"
             lines.append(isFocused ? styler.accent(line) : line)
         }
-        lines.append(styler.dim(hint(showing: rows, of: visible.count)))
+        lines.append(styler.dim(hint(showing: rows, of: count, position: position)))
         return lines
     }
 
-    private func hint(showing rows: Int, of count: Int) -> String {
+    private func hint(showing rows: Int, of count: Int, position: Int) -> String {
         var parts = ["Up/Down move"]
         if count > rows {
             parts.append("Left/Right page")
         }
         if allowsMultiple {
-            parts += ["Space toggle", "a all"]
+            parts.append("Space toggle")
+            if filter == nil { parts.append("a all") }
         }
         parts.append(filter == nil ? "/ filter" : "Esc clear filter")
         parts.append(allowsMultiple ? "Enter done" : "Enter select")
         if filter == nil {
             parts.append("Esc cancel")
         }
-        let position = count > rows ? " (\((visibleIndexes.firstIndex(of: focused) ?? 0) + 1)/\(count))" : ""
-        return parts.joined(separator: " | ") + position
+        let counter = count > rows ? " (\(position + 1)/\(count))" : ""
+        return parts.joined(separator: " | ") + counter
     }
 
     /// The one-line answer left behind after the menu closes.
