@@ -6,7 +6,8 @@
 /// ○ Upload
 /// ```
 ///
-/// On a terminal the list is redrawn as steps change and the running step animates. Otherwise
+/// On a terminal the list is redrawn as steps change and the running step animates. Short terminals
+/// follow the latest change until finish prints every step. With redirected output,
 /// one line is written as each step starts and ends, which reads well in CI logs.
 public actor StepList {
     /// Where a step is.
@@ -40,6 +41,8 @@ public actor StepList {
     private var region: LiveRegion
     private var animation: Task<Void, Never>?
     private var frame = 0
+    private var latestChange = 0
+    private var running = Set<Int>()
 
     /// Whether the list is redrawn in place.
     public nonisolated let isInteractive: Bool
@@ -85,9 +88,10 @@ public actor StepList {
     ///   - title: The title or step name displayed to the user.
     public func start(_ title: String) {
         let index = indexOrAppend(title)
-        steps[index].state = .running
-        steps[index].startedAt = .now
+        steps[index] = Step(title: title, state: .running, startedAt: .now)
         if isInteractive {
+            latestChange = index
+            running.insert(index)
             startAnimation()
             redraw()
         } else {
@@ -128,7 +132,7 @@ public actor StepList {
         await animation?.value
         animation = nil
         if isInteractive, steps.contains(where: { $0.state != .pending }) {
-            region.commit(lines())
+            region.commit(steps.map(line(for:)))
         }
     }
 
@@ -138,6 +142,12 @@ public actor StepList {
         steps[index].detail = detail
         steps[index].elapsed = steps[index].startedAt.map { .now - $0 }
         if isInteractive {
+            latestChange = index
+            running.remove(index)
+            if running.isEmpty {
+                animation?.cancel()
+                animation = nil
+            }
             redraw()
         } else {
             terminal.writeLine(line(for: steps[index]), to: stream)
@@ -155,27 +165,25 @@ public actor StepList {
     private func startAnimation() {
         guard animation == nil else { return }
         let interval = interval
-        animation = Task {
+        animation = Task { [weak self] in
             while !Task.isCancelled {
                 guard (try? await Task.sleep(for: interval)) != nil else { return }
-                self.tick()
+                guard let self, !Task.isCancelled else { return }
+                await self.tick()
             }
         }
     }
 
     private func tick() {
-        frame += 1
-        if steps.contains(where: { $0.state == .running }) {
-            redraw()
-        }
+        guard !running.isEmpty else { return }
+        frame = (frame + 1) % symbols.spinnerFrames.count
+        redraw()
     }
 
     private func redraw() {
-        region.render(lines())
-    }
-
-    private func lines() -> [String] {
-        steps.map(line(for:))
+        let height = max(0, terminal.size(for: stream).rows - 1)
+        let start = max(0, latestChange + 1 - height)
+        region.render(steps.dropFirst(start).prefix(height).map(line(for:)))
     }
 
     private func line(for step: Step) -> String {
