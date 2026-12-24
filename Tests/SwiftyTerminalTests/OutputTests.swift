@@ -37,6 +37,31 @@ struct OutputTests {
         #expect(lines == ["Name     Platform", "-------  --------", "日本     iOS", "Pixel 9  Android"])
     }
 
+    @Test("Tables reserve short columns and split the remaining space")
+    func adaptiveTable() {
+        let table = Table(headers: ["ID", "Name", "Status"], rows: [["1", "日本語", "Running"], ["2"]])
+        let lines = table.render(styler: .plain, unicode: true, maximumWidth: 16)
+        #expect(lines == ["ID  Name   Stat…", "──  ─────  ─────", "1   日本…  Runn…", "2"])
+        for width in 0...25 {
+            let ascii = table.render(styler: .plain, unicode: false, maximumWidth: width)
+            #expect(ascii.allSatisfy { TextMetrics.displayWidth($0) <= width })
+        }
+        #expect(table.render(styler: .plain, unicode: true, maximumWidth: 0).isEmpty)
+        #expect(table.render(styler: .plain, unicode: true, maximumWidth: 4).suffix(5) == ["1", "日…", "Run…", "", "2"])
+    }
+
+    @Test("Console tables fit a terminal and preserve full redirected values")
+    func consoleTableWidth() {
+        let size = TerminalSize(columns: 4, rows: 12)
+        let live = ScriptedTerminal(input: [], size: size)
+        let file = ScriptedTerminal(input: [], environment: ScriptedTerminal.redirected, size: size)
+        for terminal in [live, file] {
+            Console(terminal: terminal).table(headers: [], rows: [["Example"]])
+        }
+        #expect(live.plainOutput() == "Exa…\n")
+        #expect(file.output() == "Example\n")
+    }
+
     @Test("Alerts box the title, body and numbered next steps")
     func alert() {
         let lines = Alert(kind: .error, title: "Upload failed", lines: ["Key rejected."], nextSteps: ["Run doctor"])
