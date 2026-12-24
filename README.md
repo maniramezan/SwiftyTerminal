@@ -64,7 +64,9 @@ let devices = prompter.chooseMany("Devices", options: deviceNames, defaults: [0]
 On a terminal, `choose` and `chooseMany` are arrow-key menus (radio buttons and checkboxes) with
 Up/Down to move, Left/Right (or PageUp/PageDown) to jump a page, and `/` to filter long lists.
 In multi-select menus, Space toggles the focused option. Outside filter mode, `a` toggles all options.
-While filtering, letters extend the query and Esc clears it. Selections survive filter changes.
+While filtering, letters extend the query and Esc clears it. Tab toggles all matching
+options across pages. Forward Delete clears matching selections. Both leave hidden selections
+alone. Clear the filter first to apply either shortcut to the entire list.
 Menus collapse to a one-line answer when done. When input is redirected
 or `TERM=dumb`, they fall back to numbered lists (`1,3`, `2-4`, `all`), so `printf '2\ny\n' | tool`
 works. Every question returns `nil` when the user cancels (Esc, Ctrl-C in a menu, Ctrl-D).

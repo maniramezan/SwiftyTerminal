@@ -5,7 +5,8 @@ import Foundation
 ///
 /// Keys: Up/Down (or `k`/`j`) move, Left/Right (or PageUp/PageDown) jump a screen, Home/End go to the ends,
 /// `1`–`9` jump to an option, `/` starts filtering (type to narrow, Backspace edits, Esc clears),
-/// Space toggles and `a` toggles all in a multiple-choice menu, Enter submits, and Esc, Ctrl-C
+/// In multiple-choice menus Space toggles one item, Tab toggles all matches, and Delete clears
+/// matches. Outside filter mode `a` also toggles all. Enter submits, and Esc, Ctrl-C
 /// or Ctrl-D cancel.
 public struct SelectionMenu: Sendable, Equatable {
     /// How a menu ended.
@@ -95,9 +96,15 @@ public struct SelectionMenu: Sendable, Equatable {
             if visibleCount > 0 { focused = optionIndex(at: visibleCount - 1) }
         case .character(" ") where allowsMultiple:
             toggle(focused)
-        case .character("a") where allowsMultiple:
-            let all = Set(visibleIndexes)
-            selected = all.isSubset(of: selected) ? selected.subtracting(all) : selected.union(all)
+        case .tab where allowsMultiple, .character("a") where allowsMultiple:
+            let indexes = visibleIndexes
+            if indexes.allSatisfy(selected.contains) {
+                selected.subtract(indexes)
+            } else {
+                selected.formUnion(indexes)
+            }
+        case .delete where allowsMultiple:
+            selected.subtract(visibleIndexes)
         case .character("/"):
             filter = ""
         case .character(let digit) where digit.isNumber:
@@ -202,7 +209,8 @@ public struct SelectionMenu: Sendable, Equatable {
         }
         if allowsMultiple {
             parts.append("Space toggle")
-            if filter == nil { parts.append("a all") }
+            parts.append(filter == nil ? "a all" : "Tab toggle matches")
+            parts.append("Del clear")
         }
         parts.append(filter == nil ? "/ filter" : "Esc clear filter")
         parts.append(allowsMultiple ? "Enter done" : "Enter select")
