@@ -79,6 +79,25 @@ struct ProgressTests {
         #expect(output.hasPrefix("✖ Upload failed ("))
     }
 
+    @Test("Short live lists follow changes and commit all steps at finish")
+    func shortStepList() async {
+        let terminal = ScriptedTerminal(input: [], size: TerminalSize(columns: 40, rows: 3))
+        let steps = StepList(["First", "Second", "Third", "Fourth"], terminal: terminal)
+        await steps.start("Fourth")
+        let live = terminal.plainOutput(.standardError)
+        #expect(!live.contains("First"))
+        #expect(live.contains("Third"))
+        #expect(live.contains("Fourth"))
+        await steps.fail("Fourth", detail: "retry")
+        await steps.start("Fourth")
+        #expect(terminal.plainOutput(.standardError).hasSuffix("Fourth\n"))
+        await steps.succeed("Fourth")
+        await steps.finish()
+        let summary = terminal.plainOutput(.standardError)
+        #expect(summary.contains("First"))
+        #expect(summary.contains("Second"))
+    }
+
     @Test("A redirected step list writes a line per transition")
     func stepListRedirected() async {
         let terminal = ScriptedTerminal(input: [], environment: ScriptedTerminal.redirected)
