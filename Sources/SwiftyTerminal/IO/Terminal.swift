@@ -47,6 +47,11 @@ public protocol Terminal: Sendable {
     func write(_ text: String, to stream: TerminalStream)
     /// Reads one line without its terminator, or nil at end of input.
     func readLine() -> String?
+    /// Writes `prompt` to stdout, then reads one line the user can edit, or nil at end of input.
+    ///
+    /// - Parameters:
+    ///   - prompt: The question or input prefix displayed before reading an answer.
+    func readLine(after prompt: String) -> String?
     /// Reads one key press in raw mode, or nil when stdin is not a terminal.
     func readKey() -> Key?
     /// Reads one line without echoing it, or nil at end of input.
@@ -89,6 +94,15 @@ extension Terminal {
     ///   - body: Synchronous work to perform while raw input is held; errors are rethrown after restoration.
     public func withRawInput<T>(_ body: () throws -> T) rethrows -> T {
         try body()
+    }
+
+    /// Writes `prompt`, then reads a line with ``readLine()``.
+    ///
+    /// - Parameters:
+    ///   - prompt: The question or input prefix displayed before reading an answer.
+    public func readLine(after prompt: String) -> String? {
+        write(prompt, to: .standardOutput)
+        return readLine()
     }
 
     /// Writes `text` to stdout.
@@ -158,6 +172,45 @@ public struct StandardTerminal: Terminal {
         Swift.readLine()
     }
 
+    /// Writes `prompt`, then reads one line. On a terminal with cursor control the line supports
+    /// Backspace, Alt-Backspace (delete a word), Ctrl-W and Ctrl-U.
+    ///
+    /// - Parameters:
+    ///   - prompt: The question or input prefix displayed before reading an answer.
+    public func readLine(after prompt: String) -> String? {
+        guard environment.isInputTerminal, environment.supportsCursorControl(on: .standardOutput),
+            st_edit_enter() != 0
+        else {
+            write(prompt, to: .standardOutput)
+            return readLine()
+        }
+        defer { st_raw_exit() }
+        write(prompt, to: .standardOutput)
+        return editLine(echoingAfter: prompt)
+    }
+
+    private func editLine(echoingAfter prompt: String?) -> String? {
+        var line = LineBuffer()
+        while let key = readKey() {
+            let previous = line.text
+            switch line.handle(key) {
+            case .submitted:
+                write("\n", to: .standardOutput)
+                return line.text
+            case .endOfInput:
+                return nil
+            case .editing:
+                guard let prompt, line.text != previous else { continue }
+                let columns = size(for: .standardOutput).columns
+                write(
+                    LineBuffer.redraw(prompt: prompt, from: previous, to: line.text, columns: columns),
+                    to: .standardOutput
+                )
+            }
+        }
+        return nil
+    }
+
     /// Reads one key press in raw mode, or nil when stdin is not a terminal.
     public func readKey() -> Key? {
         var buffer = [UInt8](repeating: 0, count: 16)
@@ -193,6 +246,13 @@ public struct StandardTerminal: Terminal {
     ///   - stream: The standard stream whose capabilities or output to use.
     public func readSecret(after prompt: String, to stream: TerminalStream) -> String? {
         let descriptor = stream == .standardOutput ? STDOUT_FILENO : STDERR_FILENO
+        if environment.isInputTerminal, st_edit_enter() != 0 {
+            defer { st_raw_exit() }
+            write(prompt, to: stream)
+            let secret = editLine(echoingAfter: nil)
+            if secret == nil { write("\n", to: stream) }
+            return secret
+        }
         guard let pointer = st_read_secret_line_with_prompt(prompt, descriptor) else { return nil }
         defer { free(pointer) }
         return String(cString: pointer)

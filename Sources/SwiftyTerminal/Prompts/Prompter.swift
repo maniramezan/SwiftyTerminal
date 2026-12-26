@@ -59,8 +59,7 @@ public struct Prompter: Prompting {
     public func ask(_ prompt: String, default defaultValue: String?, validate: ((String) -> String?)?) -> String? {
         let promptLine = "\(prompt)\(defaultValue.map { " [\($0)]" } ?? ""): "
         while true {
-            terminal.write(promptLine)
-            guard let line = terminal.readLine() else { return nil }
+            guard let line = terminal.readLine(after: promptLine) else { return nil }
             let typed = line.trimmingCharacters(in: .whitespacesAndNewlines)
             let answer = typed.isEmpty ? (defaultValue ?? "") : typed
             if let message = validate?(answer) {
@@ -183,8 +182,7 @@ public struct Prompter: Prompting {
         let fallback = validDefaults.map { String($0 + 1) }.joined(separator: ",")
         while true {
             let promptLine = "Choose one or more (e.g. 1,3 or 1-2 or all) [\(fallback)]: "
-            terminal.write(promptLine)
-            guard let line = terminal.readLine() else { return nil }
+            guard let line = terminal.readLine(after: promptLine) else { return nil }
             let answer = line.trimmingCharacters(in: .whitespacesAndNewlines)
             let picked =
                 answer.isEmpty && !validDefaults.isEmpty
@@ -251,10 +249,9 @@ public struct Prompter: Prompting {
                 return terminal.readKey()
             } : nil
         guard let key else {
-            if !(singleKey && terminal.environment.isInputTerminal) {
-                terminal.write(prompt)
-            }
-            return terminal.readLine()?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let alreadyPrompted = singleKey && terminal.environment.isInputTerminal
+            let line = alreadyPrompted ? terminal.readLine() : terminal.readLine(after: prompt)
+            return line?.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         switch key {
         case .enter:

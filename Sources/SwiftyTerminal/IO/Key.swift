@@ -10,6 +10,12 @@ public enum Key: Sendable, Hashable {
     case backspace
     /// Forward Delete.
     case delete
+    /// Alt-Backspace (Option-Delete on macOS), deleting the word before the cursor.
+    case deleteWordBackward
+    /// Ctrl-W, deleting back to the previous space.
+    case killWord
+    /// Ctrl-U, deleting the whole line.
+    case killLine
     /// A lone Escape key.
     case escape
     /// The Up arrow.
@@ -54,6 +60,8 @@ public enum Key: Sendable, Hashable {
         case 0x09: self = .tab
         case 0x0A, 0x0D: self = .enter
         case 0x08, 0x7F: self = .backspace
+        case 0x15: self = .killLine
+        case 0x17: self = .killWord
         case 0x00..<0x20: self = .unknown
         default:
             if let text = String(bytes: bytes, encoding: .utf8), let character = text.first, text.count == 1 {
@@ -66,6 +74,7 @@ public enum Key: Sendable, Hashable {
 
     private static func escapeSequence(_ rest: [UInt8]) -> Key {
         guard let introducer = rest.first else { return .escape }
+        if rest == [0x7F] || rest == [0x08] { return .deleteWordBackward }
         guard introducer == UInt8(ascii: "[") || introducer == UInt8(ascii: "O"),
             let final = rest.last, rest.count >= 2
         else { return .unknown }
