@@ -78,7 +78,9 @@ static void st_input_signalled(int signal_number) {
     errno = saved_errno;
 }
 
-static int st_input_enter(int raw) {
+enum st_input_mode { ST_INPUT_HIDDEN_LINE, ST_INPUT_RAW, ST_INPUT_EDIT };
+
+static int st_input_enter(enum st_input_mode mode) {
     pthread_once(&st_input_once, st_input_initialize);
     pthread_mutex_lock(&st_input_mutex);
     if (st_input_depth > 0) {
@@ -95,8 +97,9 @@ static int st_input_enter(int raw) {
     }
     struct termios settings = st_input_original;
     settings.c_lflag &= ~ECHO;
-    if (raw) {
-        settings.c_lflag &= ~(ICANON | ISIG);
+    if (mode != ST_INPUT_HIDDEN_LINE) {
+        settings.c_lflag &= ~ICANON;
+        if (mode == ST_INPUT_RAW) settings.c_lflag &= ~ISIG;
         settings.c_cc[VMIN] = 1;
         settings.c_cc[VTIME] = 0;
     } else {
@@ -132,7 +135,11 @@ static int st_input_enter(int raw) {
 }
 
 int st_raw_enter(void) {
-    return st_input_enter(1);
+    return st_input_enter(ST_INPUT_RAW);
+}
+
+int st_edit_enter(void) {
+    return st_input_enter(ST_INPUT_EDIT);
 }
 
 void st_raw_exit(void) {
@@ -160,6 +167,8 @@ int st_read_key(unsigned char *buffer, int capacity) {
                         unsigned char last = buffer[count - 1];
                         if (count >= 3 && last >= 64 && last <= 126) break;
                     }
+                } else if (next == 127 || next == 8) {
+                    buffer[count++] = next;
                 } else {
                     st_pending_byte = next;
                 }
@@ -180,7 +189,7 @@ int st_read_key(unsigned char *buffer, int capacity) {
 char *st_read_secret_line_with_prompt(const char *prompt, int fd) {
     struct termios settings;
     int is_terminal = tcgetattr(STDIN_FILENO, &settings) == 0;
-    int hidden = is_terminal && st_input_enter(0);
+    int hidden = is_terminal && st_input_enter(ST_INPUT_HIDDEN_LINE);
     if (is_terminal && !hidden) return NULL;
 
     if (prompt) {

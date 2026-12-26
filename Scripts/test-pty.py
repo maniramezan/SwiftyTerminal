@@ -284,6 +284,18 @@ class PTYPromptTests(unittest.TestCase):
         ])
         self.assertNotIn(b"hunter2", output)
 
+    def test_word_and_line_deletion_in_visible_and_hidden_input(self):
+        self.run_session([
+            (b"Enter select", b"\r"),
+            (b"Continue? [Y/n]: ", b"\r"),
+            (b"Enter done", b"\r"),
+            (b"Tests failed [R/s/a]: ", b"\r"),
+            (b"Scheme [MyApp]: ", b"drop\x15com.example.app\x1b\x7fx\x7ftwo three\x17end\r"),
+            (b"result: scheme=com.example.two end", None),
+            (b"Password: ", b"one two\x1b\x7f\x17abc\x7f\r"),
+            (b"result: secret-length=2", None),
+        ])
+
     def test_termination_signals_restore_both_input_modes(self):
         for section in ("raw", "secret"):
             for termination in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):

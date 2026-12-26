@@ -23,6 +23,12 @@ int st_isatty(int fd);
 /// - Returns: 1 when stdin is a terminal now in raw mode, 0 otherwise.
 int st_raw_enter(void);
 
+/// Like `st_raw_enter`, but SIGINT and the other terminal signals keep working: the mode for
+/// editing a line key by key. Ends with `st_raw_exit`.
+///
+/// - Returns: 1 when stdin is a terminal now in editing mode, 0 otherwise.
+int st_edit_enter(void);
+
 /// Ends one `st_raw_enter`; the outermost call restores the saved terminal settings.
 void st_raw_exit(void);
 
